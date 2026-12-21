@@ -19,7 +19,8 @@ evidence and not already tracked. Three solid findings beat ten weak ones. Say w
 looked at and ruled out, so the user knows the list isn't padded.
 
 Shared references in `shared/`: `issue-format.md` (drafting and filing),
-`github-safety.md` (sign-off), `verification.md` (orienting, shell pitfalls).
+`github-safety.md` (sign-off), `verification.md` (orienting, shell pitfalls), `ledger.md`
+(where the report goes, and logging filed issues so they show on the dashboard).
 
 ## Step 1: Orient
 
@@ -73,12 +74,17 @@ large), whether it suits a good first issue, and how it could be split.
 Then add a short "ruled out" list: things that looked like problems but aren't, or are
 already tracked, with the issue number.
 
+Write the report to the ledger (`shared/ledger.md`, target the area or `whole-repo`) and
+end the run with a verdict such as `4 findings`.
+
 ## Step 5: Draft and file
 
 Draft the issues the user picks, following `shared/issue-format.md`. Ask before filing:
 whether to assign them (to themselves or leave open), which labels to use, and whether to
 add the "don't pick this up" note. File only on sign-off, then read each issue back and
-report its number and link.
+report its number and link. Log each filed issue as a ledger note with its link
+(`--skill scout --target <issue number>`), which puts it under "From scout" on the
+dashboard.
 
 With `--file`, the user is asking for issues to be filed. Still show the drafts and get
 one sign-off for the batch, because filed issues are public and notify watchers.

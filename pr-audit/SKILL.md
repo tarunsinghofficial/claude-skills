@@ -27,11 +27,15 @@ already reviewed the PR, or discussed the author or the fix, don't audit inline.
 only the PR reference, the repo path and the instruction to follow this skill. If
 subagents aren't available, tell the user to run `/pr-audit <n>` in a new session.
 
-The audit is **read-only**. It writes its report to the scratchpad. It doesn't comment,
-review, label or post anything. The user decides what to do with the report.
+The audit is **read-only**. It writes its report to the ledger (`shared/ledger.md`),
+which keeps it after the session and shows it on the dashboard. It doesn't comment,
+review, label or post anything. The user decides what to do with the report. When you
+start the subagent, log the run's start yourself and give the subagent the report path;
+end the run when it returns.
 
 Shared references in `shared/` next to this file: `verification.md` (worktree, running
-things, pitfalls) and `comment-format.md` (Blockers / Important / Nits).
+things, pitfalls), `comment-format.md` (Blockers / Important / Nits) and `ledger.md`
+(report location and run events).
 
 ## Step 1: The problem, before the diff
 
@@ -108,7 +112,10 @@ policy, not suspicion.
 
 ## Report
 
-Write `<scratchpad>/pr-audit/pr-<n>.md` and summarize it for the user:
+Write the report to the ledger path for this run (`shared/ledger.md`; start a run if
+you weren't given a path) and summarize it for the user. End the run with the
+"Right fix?" answer and the recommendation as the verdict, for example
+`Yes, with changes · Request changes`.
 
 1. **Right fix?** Yes / Yes, with changes / No, a different approach is needed. Give one
    paragraph of reasons. Keep this separate from whether the code is correct.

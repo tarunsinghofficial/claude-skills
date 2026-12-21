@@ -26,6 +26,8 @@ Shared references, in the `shared/` folder next to this file:
   it before Step 6.
 - `shared/github-safety.md`: sign-off and re-checks before anything is posted. Read it
   before Step 7.
+- `shared/ledger.md`: where the report goes and how the run is logged, so it survives
+  the session and shows on the dashboard.
 
 ## Step 0: Orient
 
@@ -44,6 +46,9 @@ gh api repos/<r>/pulls/<n>/reviews --jq '[.[] | select(.user.login=="<me>")] | l
 ```
 
 If commits came after that review, it's a re-review. See "Re-review mode" below.
+
+Once the repo and PR are known, log the run's start (`shared/ledger.md`) and keep the
+`id` and report path it returns.
 
 ## Step 1: Triage gate
 
@@ -116,9 +121,14 @@ Follow `shared/comment-format.md`. Give the user:
 
 With `--deep`, also run the `pr-audit` skill in a **fresh-context subagent**: a
 `general-purpose` agent, not a fork. Give it only the PR reference and the instruction
-to follow `pr-audit`, so this review's conclusions don't steer it. Merge its findings
-into the draft, and give its verdict on whether this is the right fix as a separate
-line.
+to follow `pr-audit`, so this review's conclusions don't steer it. Start it early (it
+runs in the background while you review) and merge its findings into the draft once it
+returns. A finding only the audit has is still a lead: check it yourself before it goes
+in the comment. Give its verdict on whether this is the right fix as a separate line.
+
+Write everything you give the user (checks, dropped findings, Check locally, the
+comment, the recommendation) to the report path, then end the run in the ledger with
+the verdict.
 
 Then stop and wait for the user.
 
@@ -126,7 +136,7 @@ Then stop and wait for the user.
 
 Only what the user approved, exactly as worded, after the re-checks in
 `shared/github-safety.md`. Write the body to a file and post with `--body-file`. Read it
-back and report the link.
+back and report the link. Log what was posted as a ledger note with that link.
 
 ## Re-review mode
 

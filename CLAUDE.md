@@ -11,6 +11,12 @@ Guidance for editing the skills in this repo.
   in `~/.claude/skills/` by symlink. Add the same symlink to any new skill
   (`ln -s ../shared <skill>/shared`).
 - `install.sh` symlinks every skill into `~/.claude/skills/`.
+- Reports and run events go through `shared/ledger.mjs` into `~/.claude/maintainer/`
+  (`shared/ledger.md`). Any skill that produces a report logs its run there; the
+  dashboard reads it.
+- `dashboard/app/` is plain Node and one HTML page: keep it dependency-free and
+  read-only toward GitHub. Per-user settings (repos, port) live in
+  `~/.claude/maintainer/config.json`, never in this repo.
 
 ## Writing rules
 

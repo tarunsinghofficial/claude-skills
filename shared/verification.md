@@ -51,6 +51,15 @@ ln -s ../<repo>/node_modules ../<repo>-pr<n>/node_modules    # share dependencie
 Use the same idea for other ecosystems: point at the existing venv, or rely on the Go
 module cache. If the PR changes dependencies, install properly in the worktree.
 
+Running the app from such a worktree needs two more things:
+- **Copy the env file** (`cp ../<repo>/.env ../<repo>-pr<n>/`) and check it against the
+  project's schema or example. A variable missing there is the user's to fix in their own
+  copy; tell them, and set it only in the worktree.
+- **Dev servers may refuse files outside the project root.** Vite, for one, resolves the
+  symlinked `node_modules` to its real path and blocks it, so the page loads without its
+  client code. Allow that path in a worktree-only config change (Vite:
+  `server.fs.allow: ['..']`), never committed, or install dependencies in the worktree.
+
 To move an existing worktree to the PR's new head on a re-review:
 
 ```bash

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Maintainer Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+	tailwind.config = {
+		theme: {
+			extend: {
+				colors: {
+					paper: '#f6f1e8', // page
+					card: '#fffdf8', // surfaces
+					sunk: '#f1ebdf', // headers, hover
+					line: '#e6dccb', // borders
+					ink: '#2a251f', // text
+					muted: '#7b6f60', // secondary text
+					faint: '#a89b88',
+					accent: { DEFAULT: '#a8461f', soft: '#f6e3d6' }, // rust
+					ok: { DEFAULT: '#2f6f4f', soft: '#e2efe5' },
+					warn: { DEFAULT: '#9a6212', soft: '#f7ead0' },
+					bad: { DEFAULT: '#a33a32', soft: '#f6dfdb' },
+					info: { DEFAULT: '#2c5f7c', soft: '#dfeaf0' },
+					plum: { DEFAULT: '#6b4a80', soft: '#ece3f1' }
+				},
+				fontFamily: {
+					sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+					serif: ['"Source Serif 4"', 'Georgia', 'serif'],
+					mono: ['"JetBrains Mono"', 'ui-monospace', 'Menlo', 'monospace']
+				},
+				boxShadow: { card: '0 1px 0 rgba(42,37,31,.04), 0 1px 3px rgba(42,37,31,.05)' }
+			}
+		}
+	};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<style>
+	html { scroll-behavior: smooth; }
+	body { background: #f6f1e8; }
+	section[id] { scroll-margin-top: 5.5rem; }
+	.prose-report { color: #2a251f; }
+	.prose-report h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 1.4rem; font-weight: 600; margin: .25rem 0 .75rem; }
+	.prose-report h2 { font-size: 1.05rem; font-weight: 650; margin: 1.25rem 0 .4rem; padding-bottom: .25rem; border-bottom: 1px solid #e6dccb; }
+	.prose-report h3 { font-size: .95rem; font-weight: 600; margin: 1rem 0 .3rem; }
+	.prose-report p, .prose-report ul, .prose-report ol, .prose-report pre, .prose-report table, .prose-report blockquote { margin: .55rem 0; }
+	.prose-report ul { list-style: disc; padding-left: 1.25rem; }
+	.prose-report ol { list-style: decimal; padding-left: 1.25rem; }
+	.prose-report li { margin: .2rem 0; }
+	.prose-report code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .82em; padding: .05rem .3rem; border-radius: .25rem; background: #f1ebdf; }
+	.prose-report pre { padding: .8rem; border-radius: .5rem; overflow-x: auto; background: #f1ebdf; border: 1px solid #e6dccb; }
+	.prose-report pre code { background: none; padding: 0; }
+	.prose-report table { border-collapse: collapse; font-size: .88em; display: block; overflow-x: auto; }
+	.prose-report th, .prose-report td { border: 1px solid #e6dccb; padding: .35rem .55rem; text-align: left; }
+	.prose-report th { background: #f1ebdf; }
+	.prose-report blockquote { border-left: 3px solid #d9cdb8; padding-left: .8rem; color: #5d5347; }
+	.prose-report a { color: #a8461f; text-decoration: underline; }
+	@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
+	.pulse { animation: pulse-dot 1.4s ease-in-out infinite; }
+	.nav-link.active { background: #fffdf8; color: #2a251f; box-shadow: 0 1px 2px rgba(42,37,31,.06); }
+	.nav-link.active .nav-bar { background: #a8461f; }
+</style>
+</head>
+<body class="text-ink font-sans antialiased">
+
+<!-- Top bar -->
+<header class="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
+	<div class="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:px-6">
+		<div class="flex items-baseline gap-2">
+			<span class="h-2.5 w-2.5 self-center rounded-sm bg-accent"></span>
+			<h1 class="font-serif text-lg font-semibold tracking-tight">Maintainer Dashboard</h1>
+		</div>
+		<nav id="repoTabs" class="flex flex-wrap gap-1 rounded-lg border border-line bg-sunk p-0.5"></nav>
+		<div class="ml-auto flex items-center gap-3 text-xs text-muted">
+			<span id="live" class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-faint"></span>connecting</span>
+			<span class="hidden h-3 w-px bg-line sm:block"></span>
+			<span id="updated"></span>
+			<span id="me" class="hidden font-medium text-ink sm:inline"></span>
+			<button id="refresh" class="rounded-md border border-line bg-card px-2.5 py-1 font-medium text-ink shadow-card hover:bg-sunk">Refresh</button>
+		</div>
+	</div>
+	<!-- Section nav for narrow screens -->
+	<nav id="navMobile" class="flex gap-1 overflow-x-auto border-t border-line px-4 py-2 lg:hidden"></nav>
+</header>
+
+<div class="mx-auto flex max-w-[1500px] gap-6 px-4 py-5 lg:px-6">
+	<!-- Sidebar -->
+	<aside class="hidden w-52 shrink-0 lg:block">
+		<nav id="nav" class="sticky top-[5.25rem] space-y-4"></nav>
+	</aside>
+
+	<main id="main" class="min-w-0 flex-1 space-y-8"></main>
+</div>
+
+<!-- Report drawer -->
+<div id="drawer" class="fixed inset-0 z-30 hidden">
+	<div id="drawerBackdrop" class="absolute inset-0 bg-ink/25"></div>
+	<aside class="absolute right-0 top-0 flex h-full w-full max-w-3xl flex-col border-l border-line bg-card shadow-2xl">
+		<div class="flex items-center gap-2 border-b border-line bg-sunk px-5 py-3">
+			<h2 id="drawerTitle" class="truncate text-sm font-semibold"></h2>
+			<button id="drawerCopy" class="ml-auto rounded-md border border-line bg-card px-2 py-1 text-xs text-muted hover:text-ink">Copy path</button>
+			<button id="drawerClose" class="rounded-md px-2 py-1 text-sm text-muted hover:bg-card hover:text-ink" aria-label="Close">✕</button>
+		</div>
+		<article id="drawerBody" class="prose-report flex-1 overflow-y-auto px-6 py-5 text-sm leading-relaxed"></article>
+	</aside>
+</div>
+
+<div id="toast" class="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 rounded-md bg-ink px-3 py-1.5 text-xs text-card shadow-lg"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let state = null;
+let selected = (() => { try { return localStorage.getItem('repo') || 'all'; } catch { return 'all'; } })();
+
+function ago(iso) {
+	if (!iso) return '—';
+	const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+	if (s < 60) return `${Math.floor(s)}s ago`;
+	if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+	if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+	return `${Math.floor(s / 86400)}d ago`;
+}
+const short = (repo) => repo.split('/')[1];
+const hashTarget = (t) => (t ? (/^\d+$/.test(t) ? '#' : '') + t : '');
+const multiRepo = () => selected === 'all' && (state?.repos.length ?? 0) > 1;
+const repoTag = (repo) => (multiRepo() ? `<span class="mr-1 rounded bg-sunk px-1 py-px font-mono text-[10px] text-muted">${esc(short(repo))}</span>` : '');
+
+// ------------------------------------------------------------ atoms
+const TONES = {
+	neutral: 'bg-sunk text-muted ring-line',
+	accent: 'bg-accent-soft text-accent ring-accent/20',
+	ok: 'bg-ok-soft text-ok ring-ok/20',
+	warn: 'bg-warn-soft text-warn ring-warn/20',
+	bad: 'bg-bad-soft text-bad ring-bad/20',
+	info: 'bg-info-soft text-info ring-info/20',
+	plum: 'bg-plum-soft text-plum ring-plum/20'
+};
+const chip = (text, tone = 'neutral') => `<span class="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONES[tone]}">${esc(text)}</span>`;
+const ciChip = (ci) => ({ passing: chip('CI passing', 'ok'), failing: chip('CI failing', 'bad'), pending: chip('CI running', 'warn') })[ci.state] || chip('no CI');
+const verdictTone = (v = '') => (/request|^no\b|block|different approach|fail/i.test(v) ? 'bad' : /approv|^yes|merged/i.test(v) ? 'ok' : 'plum');
+const skillTone = (s) => ({ 'pr-audit': 'plum', 'pr-review': 'info', triage: 'warn', scout: 'ok' })[s] || 'neutral';
+const copyBtn = (cmd, label = cmd) => `<button data-copy="${esc(cmd)}" class="whitespace-nowrap rounded-md border border-line bg-card px-2 py-0.5 font-mono text-[11px] text-muted shadow-card hover:border-accent/40 hover:text-accent" title="Copy, then paste into Claude">${esc(label)}</button>`;
+const reportLink = (r, label) => r?.reportExists ? `<button data-report="${esc(r.report)}" data-title="${esc(label)}" class="text-left text-ink underline decoration-line decoration-2 underline-offset-[3px] hover:decoration-accent">${esc(label)}</button>` : esc(label);
+const empty = (text) => `<p class="px-4 py-5 text-center text-xs text-faint">${esc(text)}</p>`;
+
+function card(inner, extra = '') {
+	return `<div class="overflow-hidden rounded-xl border border-line bg-card shadow-card ${extra}">${inner}</div>`;
+}
+function cardHead(title, count, hint = '') {
+	return `<div class="flex items-baseline gap-2 border-b border-line bg-sunk/60 px-4 py-2.5">
+		<h3 class="text-[13px] font-semibold">${esc(title)}</h3>
+		${count != null ? `<span class="rounded-full bg-card px-1.5 text-[11px] font-medium text-muted ring-1 ring-line">${count}</span>` : ''}
+		${hint ? `<span class="ml-auto hidden text-[11px] text-faint sm:inline">${esc(hint)}</span>` : ''}
+	</div>`;
+}
+function group(id, eyebrow, title, body) {
+	return `<section id="${id}" class="space-y-3">
+		<div class="flex items-end gap-3 border-b border-line pb-2">
+			<div>
+				<div class="text-[10px] font-semibold uppercase tracking-[.14em] text-accent">${esc(eyebrow)}</div>
+				<h2 class="font-serif text-xl font-semibold leading-tight">${esc(title)}</h2>
+			</div>
+		</div>
+		${body}
+	</section>`;
+}
+
+// ------------------------------------------------------------ rows
+function prRow(p, repo, { showWait = false } = {}) {
+	const running = (p.running || []).map((s) => `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-info"><span class="h-1.5 w-1.5 rounded-full bg-info pulse"></span>${esc(s)} running</span>`).join(' ');
+	const last = p.lastReport ? `<span class="text-[11px] text-muted">${esc(p.lastReport.skill)}: ${reportLink(p.lastReport, p.lastReport.verdict || 'report')} <span class="text-faint">· ${ago(p.lastReport.endedAt || p.lastReport.startedAt)}</span></span>` : '<span class="text-[11px] text-faint">no report</span>';
+	const wait = showWait && p.waitedDays != null ? chip(`waiting ${Math.floor(p.waitedDays)}d`, p.waitedDays > 3 ? 'warn' : 'neutral') : '';
+	const conflict = p.mergeable === 'CONFLICTING' ? chip('conflicts', 'bad') : '';
+	return `<div class="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-3 hover:bg-sunk/40 md:grid-cols-[minmax(0,1fr)_11rem_auto]">
+		<div class="min-w-0">
+			<a href="${esc(p.url)}" target="_blank" rel="noopener" class="group block">
+				<span class="font-mono text-[12px] text-faint">${repoTag(repo)}#${p.number}</span>
+				<span class="text-[14px] font-medium group-hover:text-accent">${esc(p.title)}</span>
+			</a>
+			<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+				<span class="font-medium text-ink/80">${esc(p.author)}</span>
+				<span class="text-faint">·</span><span>opened ${ago(p.createdAt)}</span>
+				<span class="text-faint">·</span><span class="font-mono"><span class="text-ok">+${p.size.additions}</span> <span class="text-bad">−${p.size.deletions}</span> · ${p.size.files} files</span>
+				${p.closes.length ? `<span class="text-faint">·</span><span>closes ${p.closes.map((n) => '#' + n).join(', ')}</span>` : ''}
+			</div>
+			${p.reasons.length || conflict || wait ? `<div class="mt-1.5 flex flex-wrap gap-1">${p.reasons.map((r) => chip(r, 'accent')).join('')}${conflict}${wait}</div>` : ''}
+		</div>
+		<div class="flex flex-col items-start gap-1 md:items-start">
+			${ciChip(p.ci)}
+			${running || last}
+		</div>
+		<div class="flex flex-row gap-1 md:flex-col md:items-end">${copyBtn(`/pr-review ${p.number}`)}${copyBtn(`/pr-audit ${p.number}`)}</div>
+	</div>`;
+}
+
+function issueRow(i, repo) {
+	return `<div class="px-4 py-2.5 hover:bg-sunk/40">
+		<a href="${esc(i.url)}" target="_blank" rel="noopener" class="group block">
+			<span class="font-mono text-[12px] text-faint">${repoTag(repo)}#${i.number}</span>
+			<span class="text-[13px] group-hover:text-accent">${esc(i.title)}</span>
+		</a>
+		<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+			<span>${esc(i.author)}</span><span class="text-faint">·</span><span>${ago(i.createdAt)}</span><span class="text-faint">·</span><span>${i.comments} comments</span>
+			${i.labels.map((l) => chip(l)).join(' ')}
+			${i.assignees.length ? `<span class="text-faint">→</span><span>${esc(i.assignees.join(', '))}</span>` : ''}
+		</div>
+	</div>`;
+}
+
+// ------------------------------------------------------------ render
+const visibleRepos = () => (state?.repos || []).filter((r) => selected === 'all' || r.repo === selected);
+function collect(get) {
+	const out = [];
+	for (const r of visibleRepos()) for (const item of get(r) || []) out.push([item, r.repo]);
+	return out;
+}
+const list = (rows, fn, emptyText) => (rows.length ? `<div class="divide-y divide-line">${rows.map(fn).join('')}</div>` : empty(emptyText));
+
+function render() {
+	if (!state) return;
+	const tabs = [['all', 'All repos'], ...state.repos.map((r) => [r.repo, short(r.repo)])];
+	if (!tabs.some(([k]) => k === selected)) selected = 'all';
+	$('#repoTabs').innerHTML = tabs.map(([k, label]) => `<button data-repo="${esc(k)}" class="rounded-md px-2.5 py-1 text-xs font-medium ${k === selected ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink'}">${esc(label)}</button>`).join('');
+	$('#me').textContent = state.me ? `@${state.me}` : '';
+	$('#updated').textContent = state.polling ? 'refreshing…' : `GitHub ${ago(state.lastPoll)}`;
+
+	const needs = collect((r) => r.needsYou);
+	const unreviewed = collect((r) => r.unreviewed);
+	const waiting = collect((r) => r.waitingOnAuthor);
+	const ready = collect((r) => r.readyToMerge);
+	const drafts = collect((r) => r.drafts);
+	const mine = collect((r) => r.mine);
+	const running = collect((r) => r.running);
+	const ci = collect((r) => r.ci);
+	const untriaged = collect((r) => r.issues.untriaged);
+	const assigned = collect((r) => r.issues.assignedToMe);
+	const scout = collect((r) => r.issues.filedByScout);
+	const reports = collect((r) => r.reports).sort((a, b) => (b[0].endedAt || b[0].startedAt).localeCompare(a[0].endedAt || a[0].startedAt));
+	const notes = collect((r) => r.notes).sort((a, b) => b[0].ts.localeCompare(a[0].ts));
+	const contributors = collect((r) => r.contributors);
+	const cleanup = collect((r) => r.local.cleanup);
+	const worktrees = collect((r) => r.local.worktrees);
+	const errors = visibleRepos().filter((r) => r.error);
+
+	// ---- navigation
+	const navItems = [
+		['Overview', [['overview', 'At a glance', null]]],
+		['Review queue', [['needs', 'Needs you', needs.length, 'accent'], ['unreviewed', 'Unreviewed', unreviewed.length], ['waiting', 'Waiting on author', waiting.length], ['ready', 'Ready to merge', ready.length, 'ok'], ['other-prs', 'Drafts & yours', drafts.length + mine.length]]],
+		['Health', [['ci', 'Failing CI', ci.length, 'bad'], ['contributors', 'Contributors', contributors.length]]],
+		['Issues', [['issues', 'Issues', untriaged.length + assigned.length]]],
+		['Work log', [['running', 'Running now', running.length, 'info'], ['reports', 'Reports', reports.length], ['activity', 'Activity', notes.length]]],
+		['Local', [['local', 'Cleanup & worktrees', cleanup.length]]]
+	];
+	const countBadge = (n, tone) => (n == null ? '' : `<span class="ml-auto rounded-full px-1.5 text-[11px] font-medium ${n && tone ? TONES[tone] + ' ring-1 ring-inset' : 'text-faint'}">${n}</span>`);
+	$('#nav').innerHTML = navItems.map(([label, items]) => `<div>
+		<div class="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[.14em] text-faint">${esc(label)}</div>
+		${items.map(([id, name, n, tone]) => `<a href="#${id}" data-nav="${id}" class="nav-link relative flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-muted hover:bg-card/70 hover:text-ink"><span class="nav-bar absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-transparent"></span>${esc(name)}${countBadge(n, tone)}</a>`).join('')}
+	</div>`).join('');
+	$('#navMobile').innerHTML = navItems.flatMap(([, items]) => items).map(([id, name, n]) => `<a href="#${id}" class="whitespace-nowrap rounded-md border border-line bg-card px-2 py-1 text-[11px] text-muted">${esc(name)}${n ? ` · ${n}` : ''}</a>`).join('');
+
+	// ---- overview
+	const kpi = (id, label, n, tone, sub) => `<a href="#${id}" class="group rounded-xl border border-line bg-card p-3.5 shadow-card transition hover:border-accent/40">
+		<div class="flex items-center justify-between text-[11px] font-medium text-muted">${esc(label)}<span class="text-faint group-hover:text-accent">→</span></div>
+		<div class="mt-1 font-serif text-[28px] font-semibold leading-none ${n && tone ? 'text-' + tone : 'text-ink'}">${n}</div>
+		<div class="mt-1.5 truncate text-[11px] text-faint">${esc(sub)}</div>
+	</a>`;
+	const overview = group('overview', 'Overview', 'At a glance', `
+		${errors.map((r) => `<div class="rounded-lg border border-bad/30 bg-bad-soft px-4 py-2 text-sm text-bad">${esc(r.repo)}: ${esc(r.error)}</div>`).join('')}
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+			${kpi('needs', 'Needs you', needs.length, 'accent', 'requested · new commits')}
+			${kpi('unreviewed', 'Unreviewed', unreviewed.length, 'warn', 'no review from you')}
+			${kpi('waiting', 'Waiting on author', waiting.length, '', 'you requested changes')}
+			${kpi('ready', 'Ready to merge', ready.length, 'ok', 'approved · green')}
+			${kpi('ci', 'Failing CI', ci.length, 'bad', ci.some(([c]) => c.tests.some((t) => t.likelyFlaky)) ? 'some likely flaky' : 'from job logs')}
+			${kpi('issues', 'Untriaged', untriaged.length, '', 'open, unassigned')}
+			${kpi('running', 'Running', running.length, 'info', 'skill runs')}
+			${kpi('local', 'Cleanup', cleanup.length, '', 'merged leftovers')}
+		</div>`);
+
+	// ---- review queue
+	const queue = group('queue', 'Review queue', 'Pull requests', `
+		<section id="needs">${card(cardHead('Needs you', needs.length, 'review requested · new commits · author replied') + list(needs, ([p, r]) => prRow(p, r), 'Nothing is waiting on you.'))}</section>
+		<section id="unreviewed">${card(cardHead('Unreviewed', unreviewed.length, 'open, not draft, no review from you') + list(unreviewed, ([p, r]) => prRow(p, r), 'Every open PR has your review.'))}</section>
+		<section id="waiting">${card(cardHead('Waiting on author', waiting.length, 'your last review requested changes') + list(waiting, ([p, r]) => prRow(p, r, { showWait: true }), 'No one owes you changes.'))}</section>
+		<section id="ready">${card(cardHead('Ready to merge', ready.length, 'you approved this head · CI green · no conflicts') + list(ready, ([p, r]) => prRow(p, r), 'Nothing ready to merge.'))}</section>
+		<section id="other-prs" class="grid gap-3 xl:grid-cols-2">
+			${card(cardHead('Drafts', drafts.length) + list(drafts, ([p, r]) => prRow(p, r), 'No drafts.'))}
+			${card(cardHead('Your PRs', mine.length) + list(mine, ([p, r]) => prRow(p, r), 'You have no open PRs.'))}
+		</section>`);
+
+	// ---- health
+	const ciRows = ci.map(([c, repo]) => `<div class="px-4 py-3">
+		<div class="flex items-center gap-2 text-[13px]"><a class="font-medium hover:text-accent" target="_blank" rel="noopener" href="${esc(c.url)}">${repoTag(repo)}#${c.pr} · ${esc(c.check)}</a><span class="truncate text-[11px] text-faint">${esc(c.title)}</span></div>
+		${c.tests.length ? c.tests.map((t) => `<div class="mt-2 rounded-lg border border-line bg-paper/60 px-3 py-2 text-[12px]">
+			<div class="break-all font-mono text-[11px] text-muted">${esc(t.file)}</div>
+			<div class="mt-0.5">${esc(t.name)}</div>
+			<div class="mt-1.5 flex flex-wrap gap-1">${t.likelyFlaky ? chip(t.touched ? 'also fails elsewhere' : 'test file not in this PR — likely flaky', 'warn') : chip('in a file this PR touches', 'bad')}${t.alsoFailsOn.length ? chip('also fails on ' + t.alsoFailsOn.map((n) => '#' + n).join(', '), 'warn') : ''}</div>
+		</div>`).join('') : `<div class="mt-1 text-[11px] text-faint">${c.logRead ? 'No test names in the failed log.' : 'Log not readable yet.'}</div>`}
+	</div>`);
+	const contribRows = contributors.map(([c, repo]) => `<div class="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+		<span class="flex h-6 w-6 items-center justify-center rounded-full bg-sunk text-[11px] font-semibold text-muted">${esc(c.login[0].toUpperCase())}</span>
+		<span class="font-medium">${repoTag(repo)}${esc(c.login)}</span>
+		<span class="ml-auto text-[11px] text-muted">${c.prs.length} PR${c.prs.length === 1 ? '' : 's'}${c.prs.length ? ' (' + c.prs.map((n) => '#' + n).join(', ') + ')' : ''} · ${new Set(c.issues).size} issues</span>
+		${c.total >= 4 ? chip('heavy', 'warn') : ''}
+	</div>`);
+	const health = group('health', 'Health', 'CI and contributors', `<div class="grid gap-3 xl:grid-cols-2">
+		<section id="ci">${card(cardHead('Failing CI', ci.length, 'test names from the failed job log') + (ciRows.length ? `<div class="divide-y divide-line">${ciRows.join('')}</div>` : empty('All green.')))}</section>
+		<section id="contributors">${card(cardHead('Contributors', contributors.length, '2+ open PRs or issues') + (contribRows.length ? `<div class="divide-y divide-line">${contribRows.join('')}</div>` : empty('No one has more than one open item.')))}</section>
+	</div>`);
+
+	// ---- issues
+	const issues = group('issues', 'Issues', 'Triage and your work', `<div class="grid gap-3 xl:grid-cols-2">
+		${card(cardHead('Untriaged', untriaged.length, 'open · no assignee') + list(untriaged, ([i, r]) => issueRow(i, r), 'Nothing to triage.'))}
+		<div class="space-y-3">
+			${card(cardHead('Assigned to you', assigned.length) + list(assigned, ([i, r]) => issueRow(i, r), 'Nothing assigned to you.'))}
+			${scout.length ? card(cardHead('From scout', scout.length) + `<div class="divide-y divide-line">${scout.map(([n]) => `<div class="px-4 py-2 text-[13px]">${n.url ? `<a class="hover:text-accent" target="_blank" rel="noopener" href="${esc(n.url)}">${esc(n.summary)}</a>` : esc(n.summary)}</div>`).join('')}</div>`) : ''}
+		</div>
+	</div>`);
+
+	// ---- work log
+	const runningRows = running.map(([r, repo]) => `<div class="flex items-center gap-2 px-4 py-2.5 text-[13px]">
+		<span class="h-2 w-2 rounded-full bg-info pulse"></span>${chip(r.skill, skillTone(r.skill))}<span class="font-medium">${repoTag(repo)}${esc(hashTarget(r.target))}</span>
+		<span class="ml-auto text-[11px] text-muted">started ${ago(r.startedAt)}</span>
+	</div>`);
+	const reportRows = reports.slice(0, 80).map(([r, repo]) => `<tr class="border-t border-line align-top hover:bg-sunk/40">
+		<td class="px-4 py-2.5">${chip(r.skill, skillTone(r.skill))}</td>
+		<td class="px-2 py-2.5 font-mono text-[12px] text-muted">${repoTag(repo)}${esc(hashTarget(r.target) || '—')}</td>
+		<td class="px-2 py-2.5 text-[13px]">${reportLink(r, r.summary || 'Open report')}${r.reportExists ? '' : ' <span class="text-[11px] text-faint">(file missing)</span>'}${r.stale ? ' ' + chip('never finished', 'warn') : ''}</td>
+		<td class="px-2 py-2.5">${r.verdict ? chip(r.verdict, verdictTone(r.verdict)) : ''}</td>
+		<td class="whitespace-nowrap px-4 py-2.5 text-right text-[11px] text-muted">${ago(r.endedAt || r.startedAt)}</td>
+	</tr>`);
+	const noteRows = notes.slice(0, 40).map(([n, repo]) => `<div class="flex gap-3 px-4 py-2.5 text-[13px]">
+		<span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
+		<div class="min-w-0 flex-1">${n.url ? `<a class="hover:text-accent" target="_blank" rel="noopener" href="${esc(n.url)}">${esc(n.summary)}</a>` : esc(n.summary)}
+			<div class="text-[11px] text-muted">${repoTag(repo)}${esc(n.skill || 'note')} · ${ago(n.ts)}</div></div>
+	</div>`);
+	const worklog = group('worklog', 'Work log', 'Skill runs and reports', `
+		<section id="running">${card(cardHead('Running now', running.length, 'started, not finished') + (runningRows.length ? `<div class="divide-y divide-line">${runningRows.join('')}</div>` : empty('No skill is running.')))}</section>
+		<div class="grid gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+			<section id="reports">${card(cardHead('Reports', reports.length, 'click one to read it') + (reportRows.length ? `<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-[10px] uppercase tracking-wider text-faint"><th class="px-4 py-2 font-semibold">Skill</th><th class="px-2 py-2 font-semibold">Target</th><th class="px-2 py-2 font-semibold">Summary</th><th class="px-2 py-2 font-semibold">Verdict</th><th class="px-4 py-2 text-right font-semibold">When</th></tr></thead><tbody>${reportRows.join('')}</tbody></table></div>` : empty('No reports yet. They show up here when a skill finishes.')))}</section>
+			<section id="activity">${card(cardHead('Activity', notes.length, 'what was done on GitHub') + (noteRows.length ? `<div class="divide-y divide-line">${noteRows.join('')}</div>` : empty('Nothing logged yet.')))}</section>
+		</div>`);
+
+	// ---- local
+	const cleanupRows = cleanup.map(([c, repo]) => `<div class="flex flex-wrap items-center gap-2 px-4 py-2 text-[13px]">
+		${chip(c.kind)}<span class="font-mono text-[12px]">${repoTag(repo)}${esc(c.label)}</span>
+		<span class="text-[11px] text-muted">#${c.pr} ${esc(c.state.toLowerCase())}</span>
+		<span class="ml-auto">${copyBtn(c.command, 'copy command')}</span>
+	</div>`);
+	const worktreeRows = worktrees.map(([w, repo]) => `<div class="flex items-center gap-2 px-4 py-2 text-[12px]">
+		<span class="font-mono">${repoTag(repo)}${esc(w.path.split('/').pop())}</span>
+		<span class="font-mono text-faint">${esc(w.head || '')}</span>
+		<span class="ml-auto">${w.prState ? chip(`#${w.pr} ${w.prState.toLowerCase()}`, w.prState === 'OPEN' ? 'info' : 'neutral') : chip(w.branch || 'detached')}</span>
+	</div>`);
+	const local = group('local', 'Local', 'Cleanup and worktrees', `<div class="grid gap-3 xl:grid-cols-2">
+		${card(cardHead('Cleanup', cleanup.length, 'PR merged or closed') + (cleanupRows.length ? `<div class="flex items-center gap-2 border-b border-line px-4 py-2 text-[11px] text-muted">Run in a terminal, or ask Claude to clean up.<span class="ml-auto">${copyBtn(cleanup.map(([c]) => c.command).join(' && '), 'copy all')}</span></div><div class="divide-y divide-line">${cleanupRows.join('')}</div>` : empty('Nothing to clean up.')))}
+		${card(cardHead('Worktrees', worktrees.length) + (worktreeRows.length ? `<div class="divide-y divide-line">${worktreeRows.join('')}</div>` : empty('No worktrees.')))}
+	</div>`);
+
+	$('#main').innerHTML = overview + queue + health + issues + worklog + local;
+	highlightNav();
+}
+
+// Highlight the sidebar link for the section in view.
+function highlightNav() {
+	const ids = [...document.querySelectorAll('[data-nav]')].map((a) => a.dataset.nav);
+	let current = ids[0];
+	for (const id of ids) {
+		const el = document.getElementById(id);
+		if (el && el.getBoundingClientRect().top < 140) current = id;
+	}
+	document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === current));
+}
+window.addEventListener('scroll', highlightNav, { passive: true });
+
+// ------------------------------------------------------------ interactions
+function toast(msg) {
+	const t = $('#toast');
+	t.textContent = msg;
+	t.classList.remove('hidden');
+	clearTimeout(toast.timer);
+	toast.timer = setTimeout(() => t.classList.add('hidden'), 1600);
+}
+async function copy(text) {
+	try { await navigator.clipboard.writeText(text); }
+	catch {
+		const ta = document.createElement('textarea');
+		ta.value = text; document.body.appendChild(ta); ta.select();
+		try { document.execCommand('copy'); } catch {}
+		ta.remove();
+	}
+	toast(text.length > 60 ? 'Copied' : `Copied: ${text}`);
+}
+async function openReport(p, title) {
+	$('#drawerTitle').textContent = title;
+	$('#drawerCopy').dataset.copy = p;
+	$('#drawerBody').innerHTML = '<p class="text-muted">Loading…</p>';
+	$('#drawer').classList.remove('hidden');
+	try {
+		const res = await fetch('/api/report?path=' + encodeURIComponent(p));
+		if (!res.ok) throw new Error(res.statusText || String(res.status));
+		const md = await res.text();
+		// Reports quote PR content, so sanitize before rendering.
+		$('#drawerBody').innerHTML = window.marked && window.DOMPurify ? DOMPurify.sanitize(marked.parse(md)) : `<pre>${esc(md)}</pre>`;
+		$('#drawerBody').querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
+	} catch (e) {
+		$('#drawerBody').innerHTML = `<p class="text-bad">Could not load the report: ${esc(e.message)}</p>`;
+	}
+}
+const closeDrawer = () => $('#drawer').classList.add('hidden');
+
+document.addEventListener('click', (e) => {
+	const t = e.target.closest('[data-copy],[data-report],[data-repo]');
+	if (!t) return;
+	if (t.dataset.repo) {
+		selected = t.dataset.repo;
+		try { localStorage.setItem('repo', selected); } catch {}
+		render();
+	} else if (t.dataset.report) openReport(t.dataset.report, t.dataset.title);
+	else if (t.dataset.copy) copy(t.dataset.copy);
+});
+$('#drawerClose').onclick = closeDrawer;
+$('#drawerBackdrop').onclick = closeDrawer;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+$('#refresh').onclick = () => { fetch('/api/refresh', { method: 'POST' }); toast('Refreshing from GitHub…'); };
+
+// ------------------------------------------------------------ live stream
+function setLive(ok) {
+	$('#live').innerHTML = ok
+		? '<span class="h-2 w-2 rounded-full bg-ok pulse"></span>live'
+		: '<span class="h-2 w-2 rounded-full bg-bad"></span>reconnecting';
+}
+const es = new EventSource('/events');
+es.addEventListener('state', (e) => {
+	const keep = window.scrollY;
+	state = JSON.parse(e.data);
+	render();
+	window.scrollTo(0, keep); // live updates must not move the reader
+});
+es.onopen = () => setLive(true);
+es.onerror = () => setLive(false); // EventSource reconnects by itself
+setInterval(render, 30_000); // keep the "x ago" labels current
+</script>
+</body>
+</html>

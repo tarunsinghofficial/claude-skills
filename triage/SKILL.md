@@ -21,7 +21,8 @@ enough.
 
 Shared references in `shared/`: `github-safety.md` (sign-off and re-checks before any
 action), `verification.md` (orienting, overlap and conflict checks), `issue-format.md`
-(if a new issue comes out of triage).
+(if a new issue comes out of triage), `ledger.md` (where the report goes, and logging
+each approved action so it shows on the dashboard).
 
 With no argument, do both parts: PRs first, then issues.
 
@@ -97,10 +98,15 @@ For each recommended action, draft a **short** comment, one to three sentences:
 
 Present everything together, then wait. When the user signs off, do exactly what they
 approved (`shared/github-safety.md`), using `--body-file` for each comment. Read the
-results back (state, assignees, labels) and report them in a short table.
+results back (state, assignees, labels) and report them in a short table. Log each
+action that happened as a ledger note with its link.
 
 ## Report
 
 A table for each part, a one-line reason for each item, and the open decisions the user
 needs to make. Mention anything you couldn't check, such as a project board you lack the
 token scope to read.
+
+Write the report to the ledger (`shared/ledger.md`, target such as `prs` or
+`issues-since-2026-12-16`) and end the run with a short verdict, such as
+`3 to review · 2 to close`.
