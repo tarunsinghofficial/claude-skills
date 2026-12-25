@@ -3,8 +3,9 @@ name: triage
 description: >
   Maintainer triage for a GitHub repo's open PRs and issues: rank the review queue
   (triage gate, who it's waiting on, file overlap, conflicts) and make a decisive call on
-  each untriaged issue (assign, fold into a PR, good first issue, defer, close), after
-  checking each claim against the code. Drafts concise comments and acts only on
+  each untriaged issue (assign, fold into a PR, good first issue, defer, close), judged
+  on rider impact, reachability, process and author understanding, not only on whether
+  the claim is true. Closes low-value and assignment-skipping work by default. Drafts concise comments and acts only on
   sign-off. Use whenever the user asks which PRs to review first, what's waiting on them,
   to check new, unassigned or recent issues, what to assign or close, or to "be
   aggressive" about the backlog. Also when a contributor seems to be flooding the queue.
@@ -18,6 +19,36 @@ Triage decides where the maintainer's limited time goes. Each item gets one clea
 recommendation with a reason. "It depends" isn't a recommendation. Ranking and calls are
 based on things you've checked: the code, the timeline, the diff. Titles alone aren't
 enough.
+
+## The value bar: true is not enough
+
+Most issues a busy repo receives are *technically* true. Some contributors open issues
+and PRs mainly to grow their contribution graph, often from a tool's output, without
+understanding the codebase. A triage that only confirms claims keeps all of them and
+spends the maintainer's time on work nobody needed. Judge each item on all four:
+
+1. **Impact:** does a real user or a real deployment hit this? Say who, and what they
+   see. "A function accepts a value it shouldn't" isn't impact by itself.
+2. **Reachability:** trace where the input actually comes from before calling it a bug.
+   Common dead ends: values produced by a native input (`type="time"` always gives
+   24-hour `HH:mm`), data that a valid upstream spec can't contain, configuration that a
+   validation script or schema already rejects, IDs that are synthetic rather than from a
+   real deployment, and failures the reporter admits they never saw outside a mock.
+3. **Process:** did the author follow the repo's written rules (often "comment and wait
+   to be assigned" in CONTRIBUTING)? Signals of farming: an issue and its PR seconds or
+   minutes apart; several issues filed in the same second; a series of tiny hardening
+   issues in one area; maintainer-style notes such as "please don't pick this up" in a
+   newcomer's issue; a large multi-file PR with no linked issue.
+4. **Understanding:** do the issue and PR show the author knows how the code is used:
+   accurate cause, minimal fix, answers that engage with review? AI use alone isn't a
+   signal; claims the diff doesn't support are.
+
+**Default calls.** An item that fails impact or reachability is closed as not planned,
+with the concrete reason (`file:line`) and an offer to reopen with real evidence. A PR
+opened without assignment is closed unless it fixes a bug users see; if it's kept, say
+in the assignment comment that this is a one-off and later ones will be closed. Lead the
+report with what to close, then what to keep and why. Don't present a list that keeps
+everything: if nearly every item passes, re-check impact and reachability.
 
 Shared references in `shared/`: `github-safety.md` (sign-off and re-checks before any
 action), `verification.md` (orienting, overlap and conflict checks), `issue-format.md`
@@ -38,7 +69,8 @@ For each PR, find out:
 
 1. **Triage gate:** was the linked issue assigned to the author before the PR was opened
    (issue timeline compared with the PR's `createdAt`)? Was it labeled or confirmed by a
-   maintainer? Did others ask for it first? Is the claim real (`file:line`)?
+   maintainer? Did others ask for it first? Is the claim real (`file:line`)? Does it pass
+   the value bar above? A PR that fails the gate is closed by default (see Default calls).
 2. **Who it's waiting on:** compare the user's latest review with the latest commit. If
    the user's review is newer, it's waiting on the author. If commits came after the
    review, it's waiting on the user for a re-review. Also count unresolved review
@@ -66,7 +98,8 @@ gh issue list --repo <r> --state open --search "no:assignee created:>=<date>" --
 ```
 
 Read each issue in full, comments included. Check its claim against the default branch's
-code and cite `file:line`. Then pick **one** call:
+code and cite `file:line`, then apply the value bar: trace the input, name who is
+affected, and check the issue and PR timestamps. Then pick **one** call:
 
 | Call | When |
 |---|---|
@@ -75,6 +108,8 @@ code and cite `file:line`. Then pick **one** call:
 | **Good first issue, leave unassigned** | Real, small and well-defined, but the requester already has a full queue. Leave it for someone new. |
 | **Defer** | Needs a product decision or design agreement first, or overlaps other work. Say who decides. |
 | **Close (not planned / duplicate)** | Not worth the complexity, already covered, or not a bug under the current design. Give the reason in one or two sentences. |
+| **Close (can't happen)** | Fails reachability or impact: the input can't occur, the only evidence is a fixture or synthetic data, or it's a configuration mistake a validator already catches. Cite where the input comes from, and offer to reopen with a real case. |
+| **Ask for evidence** | Plausible but unproven (a config or data shape no known deployment uses). Ask for the real case; close if none comes. |
 
 When a call touches another item (the same files, the same author queue, one issue
 blocking another), say so: "merge #859 first; #846 can rebase on its pattern".
@@ -95,6 +130,9 @@ For each recommended action, draft a **short** comment, one to three sentences:
 - **Hold:** say what it's waiting on and why.
 - **Close:** thank them, give the reason, and say what happens next if anything does.
   Keep plans the user wants private out of it. "We'll open a new issue for it" is enough.
+  For "can't happen", name where the input really comes from and offer to reopen with
+  real data. When closing a PR that skipped assignment, point to the CONTRIBUTING rule
+  and say future ones will be closed.
 
 Present everything together, then wait. When the user signs off, do exactly what they
 approved (`shared/github-safety.md`), using `--body-file` for each comment. Read the
